@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animal Talk AI</title>
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #65e6a5; }
+.panel {
+  background: #1d2a3d;
+  padding: 18px;
+  border-radius: 18px;
+  margin: 16px auto;
+  max-width: 500px;
+}
+video {
+  width: 100%;
+  border-radius: 14px;
+  background: black;
+}
+button, select {
+  padding: 14px;
+  margin: 7px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 16px;
+}
+button {
+  background: #65e6a5;
+  color: #10251c;
+  font-weight: bold;
+}
+select { width: 90%; }
+#result { line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>🐾 ANIMAL TALK AI</h1>
+<p>Understand what your animal might be communicating.</p>
+
+<div class="panel">
+  <h2>📷 Live Animal Camera</h2>
+  <video id="camera" autoplay playsinline muted></video>
+  <br>
+  <button onclick="startCamera()">Start Camera</button>
+  <button onclick="stopCamera()">Stop Camera</button>
+</div>
+
+<div class="panel">
+  <h2>🐶 Choose an Animal</h2>
+  <select id="animal">
+    <option value="dog">🐶 Dog</option>
+    <option value="cat">🐱 Cat</option>
+    <option value="bird">🐦 Bird</option>
+    <option value="dolphin">🐬 Dolphin</option>
+    <option value="cow">🐮 Cow</option>
+  </select>
+</div>
+
+<div class="panel">
+  <h2>🎤 Listen to Your Animal</h2>
+  <button onclick="startMic()">Start Microphone</button>
+  <button onclick="stopMic()">Stop Microphone</button>
+  <p id="micStatus">Microphone is off.</p>
+  <p id="soundLevel">Sound level: --</p>
+</div>
+
+<div class="panel">
+  <h2>💡 Possible Meaning</h2>
+  <p id="result">
+    Start the camera and microphone, then observe your animal.
+    This prototype does not yet recognize animal sounds or expressions.
+  </p>
+  <button onclick="showGuide()">Show Animal Guide</button>
+</div>
+
+<script>
+let cameraStream;
+let micStream;
+let audioContext;
+let analyser;
+let meterTimer;
+
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" },
+      audio: false
+    });
+    document.getElementById("camera").srcObject = cameraStream;
+  } catch (error) {
+    alert("Camera unavailable. Check Safari permissions.");
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+  document.getElementById("camera").srcObject = null;
+}
+
+async function startMic() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: false
+    });
+
+    audioContext = new AudioContext();
+    analyser = audioContext.createAnalyser();
+    const source = audioContext.createMediaStreamSource(micStream);
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.fftSize);
+    document.getElementById("micStatus").textContent =
+      "Microphone is listening.";
+
+    meterTimer = setInterval(() => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (const value of data) {
+        sum += (value - 128) ** 2;
+      }
+      const level = Math.sqrt(sum / data.length);
+      document.getElementById("soundLevel").textContent =
+        "Sound level: " + Math.round(level);
+    }, 250);
+
+  } catch (error) {
+    alert("Microphone unavailable. Check Safari permissions.");
+  }
+}
+
+function stopMic() {
+  clearInterval(meterTimer);
+  if (micStream) {
+    micStream.getTracks().forEach(track => track.stop());
+    micStream = null;
+  }
+  if (audioContext) {
+    audioContext.close();
+    audioContext = null;
+  }
+  document.getElementById("micStatus").textContent =
+    "Microphone is off.";
+  document.getElementById("soundLevel").textContent =
+    "Sound level: --";
+}
+
+function showGuide() {
+  const animal = document.getElementById("animal").value;
+  const guides = {
+    dog: "Barking can signal alertness or excitement. A relaxed body and loose tail may suggest comfort. A stiff body deserves space.",
+    cat: "Purring can happen when relaxed, but also when stressed. Hissing is a warning to give the cat space.",
+    bird: "Chirping can be social or attention-seeking. Alarm calls may signal that something has startled the bird.",
+    dolphin: "Dolphins use clicks and whistles for communication. Their meaning depends on context and is not translated here.",
+    cow: "Mooing can be social or related to attention, food, or separation. Watch the animal's posture too."
+  };
+  document.getElementById("result").textContent =
+    guides[animal] + " These are general possibilities, not a diagnosis or exact translation.";
+}
+</script>
+</body>
+</html>
